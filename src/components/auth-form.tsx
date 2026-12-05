@@ -113,7 +113,8 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
       if (session?.accessToken && session.refreshToken) {
         sessionStorage.setItem('shopora-session', JSON.stringify(session));
         setNotice(isSignup ? labels.signupSuccess : labels.signinSuccess);
-        router.replace(result.data?.profile?.role === 'CUSTOMER' ? '/customer' : '/');
+        const role = result.data?.profile?.role;
+        router.replace(role === 'CUSTOMER' ? '/customer' : role === 'ADMIN' ? '/admin' : '/');
         return;
       }
 
