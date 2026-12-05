@@ -3,7 +3,7 @@ export type Language = 'en' | 'si';
 export const copy = {
   en: {
     announcement: 'A world of great finds is just around the corner.',
-    nav: ['Home', 'About', 'How it works', 'Technology', 'Advantages', 'Market demand', 'Features', 'Contact'],
+    nav: ['Home', 'About', 'Features', 'Contact'],
     heroEyebrow: 'A NEW WAY TO EXPERIENCE COMMERCE',
     heroTitle: 'Your marketplace.\nYour world.',
     heroDescription: 'Discover a world of shopping with one connected marketplace. Explore independent stores, find products you love and give great businesses room to grow.',
@@ -48,7 +48,7 @@ export const copy = {
   },
   si: {
     announcement: 'ඔබ කැමති දේ සොයාගන්න තවත් අලුත් ලෝකයක්.',
-    nav: ['මුල් පිටුව', 'අප ගැන', 'ක්‍රියාකාරිත්වය', 'තාක්ෂණය', 'වාසි', 'වෙළඳපොළ', 'විශේෂාංග', 'සම්බන්ධ වන්න'],
+    nav: ['මුල් පිටුව', 'අප ගැන', 'විශේෂාංග', 'සම්බන්ධ වන්න'],
     heroEyebrow: 'වාණිජ්‍යයට අලුත් අත්දැකීමක්',
     heroTitle: 'ඔබේ වෙළඳපොළ.\nඔබේ ලෝකය.',
     heroDescription: 'එකම සම්බන්ධිත වෙළඳපොළකින් නව සාප්පු ලෝකයක් සොයාගන්න. ස්වාධීන වෙළෙන්දන්ගේ නිෂ්පාදන ගවේෂණය කර ඔබ කැමති දේ පහසුවෙන් සොයාගන්න.',
