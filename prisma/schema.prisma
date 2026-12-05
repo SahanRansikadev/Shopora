@@ -57,6 +57,7 @@ model SellerStore {
   name            String       @db.VarChar(120)
   slug            String       @unique @db.VarChar(140)
   description     String?      @db.Text
+  imageUrl        String?      @db.Text
   status          StoreStatus  @default(PENDING)
   rejectionReason String?      @db.Text
   approvedById    String?      @db.Uuid

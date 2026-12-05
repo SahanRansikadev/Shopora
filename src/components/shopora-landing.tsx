@@ -61,8 +61,7 @@ export default function ShoporaLanding() {
           <div className="nav-actions">
             <button className="language-toggle" onClick={() => setLang(lang === 'en' ? 'si' : 'en')} aria-label="Change language"><Globe2 size={16} /><span>{lang === 'en' ? 'සිංහල' : 'English'}</span><ChevronDown size={13} /></button>
             <Link className="nav-signin" href="/signin">{lang === 'en' ? 'Sign in' : 'පිවිසෙන්න'}</Link>
-            <Link className="nav-signup" href="/signup">{lang === 'en' ? 'Sign up' : 'ලියාපදිංචි වන්න'} <ArrowUpRight size={15} /></Link>
-            <button className="nav-cta" onClick={() => goTo('contact')}>{lang === 'en' ? 'Let’s talk' : 'අප හා කතා කරන්න'} <ArrowUpRight size={15} /></button>
+            <Link className="nav-signup" href="/signup">{lang === 'en' ? 'Sign up' : 'ලියාපදිංචි වන්න'}</Link>
             <button className="mobile-menu-button" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle navigation" aria-expanded={menuOpen} aria-controls="mobile-navigation">{menuOpen ? <X /> : <Menu />}</button>
           </div>
         </div>
@@ -70,7 +69,7 @@ export default function ShoporaLanding() {
           {menuOpen && <motion.nav id="mobile-navigation" className="mobile-nav" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} aria-label="Mobile navigation">
             {t.nav.map((label, i) => <button key={navIds[i]} onClick={() => goTo(navIds[i])}>{label}<ArrowUpRight size={15} /></button>)}
             <Link href="/signin">{lang === 'en' ? 'Sign in' : 'පිවිසෙන්න'} <ArrowUpRight size={15} /></Link>
-            <Link className="mobile-signup" href="/signup">{lang === 'en' ? 'Sign up' : 'ලියාපදිංචි වන්න'} <ArrowUpRight size={15} /></Link>
+            <Link className="mobile-signup" href="/signup">{lang === 'en' ? 'Sign up' : 'ලියාපදිංචි වන්න'}</Link>
             <button className="mobile-language" onClick={() => setLang(lang === 'en' ? 'si' : 'en')}><Globe2 size={16} /> {lang === 'en' ? 'සිංහලට මාරු වන්න' : 'Switch to English'}</button>
           </motion.nav>}
         </AnimatePresence>

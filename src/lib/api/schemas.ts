@@ -21,8 +21,8 @@ export const registerSchema = z.discriminatedUnion('role', [
     password: z.string().min(8).max(72),
     fullName: z.string().trim().min(2).max(120),
     storeName: z.string().trim().min(2).max(120),
-    storeSlug: slugSchema.max(140),
     storeDescription: z.string().trim().max(5000).optional(),
+    storeImageUrl: z.string().url().max(2048).optional(),
   }).strict(),
 ]);
 
@@ -44,6 +44,7 @@ export const storeUpdateSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
   slug: slugSchema.max(140).optional(),
   description: z.string().trim().max(5000).nullable().optional(),
+  imageUrl: z.string().url().max(2048).nullable().optional(),
 }).strict().refine((value) => Object.keys(value).length > 0, 'At least one field is required.');
 
 export const productCreateSchema = z.object({
