@@ -58,7 +58,7 @@ type ApiEnvelope<T> = {
   error?: { message?: string };
 };
 
-type Tab = 'overview' | 'users' | 'stores' | 'categories';
+type Tab = 'overview' | 'customers' | 'stores' | 'categories';
 
 type StoreEditForm = {
   name: string;
@@ -93,7 +93,7 @@ export default function AdminDashboard() {
   const [token, setToken] = useState('');
   const [profile, setProfile] = useState<Profile | null>(null);
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
-  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [customers, setCustomers] = useState<AdminUser[]>([]);
   const [stores, setStores] = useState<AdminStore[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
@@ -138,7 +138,7 @@ export default function AdminDashboard() {
       const [me, summary, userResult, storeResult, categoryResult] = await Promise.all([
         apiRequest<{ profile: Profile }>('/api/auth/me', activeToken),
         apiRequest<{ dashboard: Dashboard }>('/api/admin/dashboard', activeToken),
-        apiRequest<{ items: AdminUser[] }>('/api/admin/users?limit=100', activeToken),
+        apiRequest<{ items: AdminUser[] }>('/api/admin/users?role=CUSTOMER&limit=100', activeToken),
         apiRequest<{ items: AdminStore[] }>('/api/admin/stores?limit=100', activeToken),
         apiRequest<{ categories: Category[] }>('/api/admin/categories', activeToken),
       ]);
@@ -150,7 +150,7 @@ export default function AdminDashboard() {
 
       setProfile(me.profile);
       setDashboard(summary.dashboard);
-      setUsers(userResult.items);
+      setCustomers(userResult.items);
       setStores(storeResult.items);
       setCategories(categoryResult.categories);
     } catch (requestError) {
@@ -182,7 +182,7 @@ export default function AdminDashboard() {
         token,
         { method: 'PATCH', body: JSON.stringify({ isActive: !user.isActive }) },
       );
-      setUsers((current) => current.map((item) => (
+      setCustomers((current) => current.map((item) => (
         item.id === user.id ? { ...item, isActive: !item.isActive } : item
       )));
       setNotice(`User ${user.isActive ? 'disabled' : 'enabled'} successfully.`);
@@ -364,8 +364,8 @@ export default function AdminDashboard() {
           <button className={tab === 'overview' ? 'active' : ''} type="button" onClick={() => setTab('overview')}>
             <LayoutDashboard size={17} /> Overview
           </button>
-          <button className={tab === 'users' ? 'active' : ''} type="button" onClick={() => setTab('users')}>
-            <Users size={17} /> Users
+          <button className={tab === 'customers' ? 'active' : ''} type="button" onClick={() => setTab('customers')}>
+            <Users size={17} /> Customer management
           </button>
           <button className={tab === 'stores' ? 'active' : ''} type="button" onClick={() => setTab('stores')}>
             <Store size={17} /> Seller management
@@ -383,7 +383,7 @@ export default function AdminDashboard() {
         <header className="admin-header">
           <div>
             <span className="eyebrow">ADMINISTRATION</span>
-            <h1>{tab === 'overview' ? 'Marketplace overview' : tab === 'stores' ? 'Seller management' : `${tab[0].toUpperCase()}${tab.slice(1)} management`}</h1>
+            <h1>{tab === 'overview' ? 'Marketplace overview' : tab === 'stores' ? 'Seller management' : tab === 'customers' ? 'Customer management' : `${tab[0].toUpperCase()}${tab.slice(1)} management`}</h1>
           </div>
           <div className="admin-account">
             <span>{profile?.fullName}</span>
@@ -406,14 +406,14 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        {tab === 'users' && (
+        {tab === 'customers' && (
           <div className="admin-panel">
-            <div className="admin-panel-heading"><h2>Accounts</h2><span>{users.length} users</span></div>
+            <div className="admin-panel-heading"><h2>Customers</h2><span>{customers.length} customers</span></div>
             <div className="admin-table-wrap">
               <table className="admin-table">
                 <thead><tr><th>Name</th><th>Role</th><th>Status</th><th>Joined</th><th>Action</th></tr></thead>
                 <tbody>
-                  {users.map((user) => (
+                  {customers.map((user) => (
                     <tr key={user.id}>
                       <td><strong>{user.fullName}</strong><small>{user.email}</small></td>
                       <td><span className={`role-badge role-${user.role.toLowerCase()}`}>{user.role}</span></td>
