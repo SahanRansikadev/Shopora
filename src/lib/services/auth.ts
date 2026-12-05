@@ -3,7 +3,7 @@ import type { z } from 'zod';
 import { registerSchema } from '@/lib/api/schemas';
 import { ApiError } from '@/lib/api/http';
 import { getPrisma } from '@/lib/prisma';
-import { getSupabase } from '@/lib/supabase';
+import { getSupabase, getSupabaseAdmin } from '@/lib/supabase';
 
 type Registration = z.output<typeof registerSchema>;
 
@@ -36,19 +36,18 @@ export async function register(input: Registration) {
     }
   }
 
-  const { data, error } = await getSupabase().auth.signUp({
+  const { data, error } = await getSupabaseAdmin().auth.admin.createUser({
     email: input.email,
     password: input.password,
-    options: { data: { full_name: input.fullName } },
+    email_confirm: true,
+    user_metadata: { full_name: input.fullName },
   });
 
   if (error) {
-    if (isRateLimitError(error)) {
-      throw new ApiError(
-        429,
-        'EMAIL_RATE_LIMITED',
-        'Too many confirmation emails have been requested. Wait for the email limit to reset before trying again.',
-      );
+    if (error.code?.toLowerCase() === 'email_exists'
+      || error.message.toLowerCase().includes('already registered')
+      || error.message.toLowerCase().includes('already been registered')) {
+      throw new ApiError(409, 'EMAIL_TAKEN', 'An account with that email already exists.');
     }
     throw new ApiError(400, 'REGISTRATION_FAILED', 'Registration could not be completed. Check your details and try again.');
   }
@@ -56,12 +55,6 @@ export async function register(input: Registration) {
     throw new ApiError(502, 'AUTH_PROVIDER_ERROR', 'The authentication provider did not return a user.');
   }
   const authUser = data.user;
-  if (authUser.identities?.length === 0) {
-    return {
-      status: 202,
-      body: { message: 'If registration can proceed, confirmation instructions will be sent to the supplied email.' },
-    };
-  }
 
   const profile = await db.$transaction(async (transaction) => {
     const createdProfile = await transaction.userProfile.upsert({
@@ -94,24 +87,48 @@ export async function register(input: Registration) {
     return createdProfile;
   });
 
+  const signIn = await getSupabase().auth.signInWithPassword({
+    email: input.email,
+    password: input.password,
+  });
+
+  if (signIn.error || !signIn.data.session) {
+    throw new ApiError(502, 'AUTH_PROVIDER_ERROR', 'The account was created, but a sign-in session could not be started.');
+  }
+
   return {
     status: 201,
     body: {
       profile,
-      session: sessionPayload(data.session),
-      requiresEmailConfirmation: data.session === null,
+      session: sessionPayload(signIn.data.session),
     },
   };
 }
 
 export async function login(email: string, password: string) {
-  const { data, error } = await getSupabase().auth.signInWithPassword({ email, password });
+  const supabase = getSupabase();
+  let { data, error } = await supabase.auth.signInWithPassword({ email, password });
+
   if (error?.code?.toLowerCase() === 'email_not_confirmed') {
-    throw new ApiError(
-      403,
-      'EMAIL_NOT_CONFIRMED',
-      'Confirm your email using the link sent during sign-up, then sign in again.',
-    );
+    const admin = getSupabaseAdmin();
+    let page = 1;
+    let authUserId: string | undefined;
+
+    while (!authUserId) {
+      const users = await admin.auth.admin.listUsers({ page, perPage: 100 });
+      if (users.error) break;
+
+      authUserId = users.data.users.find(
+        (user) => user.email?.toLowerCase() === email.toLowerCase(),
+      )?.id;
+      if (users.data.users.length < 100) break;
+      page += 1;
+    }
+
+    if (authUserId) {
+      await admin.auth.admin.updateUserById(authUserId, { email_confirm: true });
+      ({ data, error } = await supabase.auth.signInWithPassword({ email, password }));
+    }
   }
   if (error && isRateLimitError(error)) {
     throw new ApiError(429, 'AUTH_RATE_LIMITED', 'Too many sign-in attempts. Wait a while before trying again.');
