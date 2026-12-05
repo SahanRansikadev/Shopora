@@ -1,0 +1,158 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  ADMIN
+  SELLER
+  CUSTOMER
+}
+
+enum StoreStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+model UserProfile {
+  id             String        @id @db.Uuid
+  email          String        @unique
+  fullName       String        @db.VarChar(120)
+  phone          String?       @db.VarChar(32)
+  role           UserRole      @default(CUSTOMER)
+  isActive       Boolean       @default(true)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  store          SellerStore?  @relation("StoreOwner")
+  approvedStores SellerStore[] @relation("StoreApprover")
+  cart           Cart?
+  orders         Order[]
+
+  @@index([role, createdAt])
+}
+
+model SellerStore {
+  id              String       @id @default(uuid()) @db.Uuid
+  ownerId         String       @unique @db.Uuid
+  name            String       @db.VarChar(120)
+  slug            String       @unique @db.VarChar(140)
+  description     String?      @db.Text
+  status          StoreStatus  @default(PENDING)
+  rejectionReason String?      @db.Text
+  approvedById    String?      @db.Uuid
+  approvedAt      DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  owner           UserProfile  @relation("StoreOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  approvedBy      UserProfile? @relation("StoreApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  products        Product[]
+  orders          Order[]
+
+  @@index([status, createdAt])
+}
+
+model Category {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String    @unique @db.VarChar(100)
+  slug        String    @unique @db.VarChar(120)
+  description String?   @db.Text
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  products    Product[]
+}
+
+model Product {
+  id          String        @id @default(uuid()) @db.Uuid
+  storeId     String        @db.Uuid
+  categoryId  String        @db.Uuid
+  name        String        @db.VarChar(180)
+  slug        String        @db.VarChar(200)
+  description String?       @db.Text
+  price       Decimal       @db.Decimal(10, 2)
+  stock       Int           @default(0)
+  imageUrls   String[]      @default([])
+  status      ProductStatus @default(DRAFT)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  store       SellerStore   @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  category    Category      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  cartItems   CartItem[]
+  orderItems  OrderItem[]
+
+  @@unique([storeId, slug])
+  @@index([categoryId, status, createdAt])
+  @@index([storeId, status, createdAt])
+}
+
+model Cart {
+  id        String      @id @default(uuid()) @db.Uuid
+  userId    String      @unique @db.Uuid
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  user      UserProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items     CartItem[]
+}
+
+model CartItem {
+  id        String   @id @default(uuid()) @db.Uuid
+  cartId    String   @db.Uuid
+  productId String   @db.Uuid
+  quantity  Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  cart      Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([cartId, productId])
+}
+
+model Order {
+  id           String      @id @default(uuid()) @db.Uuid
+  orderNumber  String      @unique @default(cuid())
+  customerId   String      @db.Uuid
+  storeId      String      @db.Uuid
+  status       OrderStatus @default(PENDING)
+  total        Decimal     @db.Decimal(10, 2)
+  trackingNote String?     @db.Text
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  customer     UserProfile @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  store        SellerStore @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  items        OrderItem[]
+
+  @@index([customerId, createdAt])
+  @@index([storeId, status, createdAt])
+  @@index([status, createdAt])
+}
+
+model OrderItem {
+  id          String   @id @default(uuid()) @db.Uuid
+  orderId     String   @db.Uuid
+  productId   String?  @db.Uuid
+  productName String   @db.VarChar(180)
+  unitPrice   Decimal  @db.Decimal(10, 2)
+  quantity    Int
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product     Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+}
