@@ -33,7 +33,7 @@ const text = {
     customer: 'Customer',
     seller: 'Seller',
     storeName: 'Store name',
-    storeSlug: 'Store URL name',
+    storeImageUrl: 'Store image URL',
     signinButton: 'Sign in',
     signupButton: 'Create account',
     noAccount: 'New to Shopora?',
@@ -58,7 +58,7 @@ const text = {
     customer: 'පාරිභෝගිකයෙකු ලෙස',
     seller: 'විකුණුම්කරුවෙකු ලෙස',
     storeName: 'වෙළඳසැලේ නම',
-    storeSlug: 'වෙළඳසැලේ URL නම',
+    storeImageUrl: 'වෙළඳසැලේ රූප URL',
     signinButton: 'පිවිසෙන්න',
     signupButton: 'ගිණුම සාදන්න',
     noAccount: 'Shopora වෙත අලුත්ද?',
@@ -114,7 +114,7 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
         sessionStorage.setItem('shopora-session', JSON.stringify(session));
         setNotice(isSignup ? labels.signupSuccess : labels.signinSuccess);
         const role = result.data?.profile?.role;
-        router.replace(role === 'CUSTOMER' ? '/customer' : role === 'ADMIN' ? '/admin' : '/');
+        router.replace(role === 'CUSTOMER' ? '/customer' : role === 'ADMIN' ? '/admin' : role === 'SELLER' ? '/seller' : '/');
         return;
       }
 
@@ -170,8 +170,8 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
                     <input name="storeName" minLength={2} maxLength={120} required />
                   </label>
                   <label>
-                    {labels.storeSlug}
-                    <input name="storeSlug" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxLength={140} required />
+                    {labels.storeImageUrl}
+                    <input name="storeImageUrl" type="url" maxLength={2048} placeholder="https://example.com/store-image.jpg" />
                   </label>
                 </>
               )}
