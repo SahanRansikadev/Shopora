@@ -25,15 +25,10 @@ const text = {
     signinTitle: 'Welcome back',
     signupTitle: 'Create your account',
     signinText: 'Sign in to continue to Shopora.',
-    signupText: 'Join Shopora as a customer or seller.',
+    signupText: 'Create your Shopora customer account.',
     fullName: 'Full name',
     email: 'Email address',
     password: 'Password',
-    role: 'I want to join as a',
-    customer: 'Customer',
-    seller: 'Seller',
-    storeName: 'Store name',
-    storeImageUrl: 'Store image URL',
     signinButton: 'Sign in',
     signupButton: 'Create account',
     noAccount: 'New to Shopora?',
@@ -50,15 +45,10 @@ const text = {
     signinTitle: 'නැවත සාදරයෙන් පිළිගනිමු',
     signupTitle: 'ඔබගේ ගිණුම සාදන්න',
     signinText: 'Shopora වෙත පිවිසෙන්න.',
-    signupText: 'පාරිභෝගිකයෙකු හෝ විකුණුම්කරුවෙකු ලෙස එක්වන්න.',
+    signupText: 'ඔබගේ Shopora පාරිභෝගික ගිණුම සාදන්න.',
     fullName: 'සම්පූර්ණ නම',
     email: 'විද්‍යුත් තැපැල් ලිපිනය',
     password: 'මුරපදය',
-    role: 'ඔබ එක්වන්නේ',
-    customer: 'පාරිභෝගිකයෙකු ලෙස',
-    seller: 'විකුණුම්කරුවෙකු ලෙස',
-    storeName: 'වෙළඳසැලේ නම',
-    storeImageUrl: 'වෙළඳසැලේ රූප URL',
     signinButton: 'පිවිසෙන්න',
     signupButton: 'ගිණුම සාදන්න',
     noAccount: 'Shopora වෙත අලුත්ද?',
@@ -75,7 +65,6 @@ const text = {
 export default function AuthForm({ mode }: { mode: AuthMode }) {
   const router = useRouter();
   const [language, setLanguage] = useState<'en' | 'si'>('en');
-  const [role, setRole] = useState<'CUSTOMER' | 'SELLER'>('CUSTOMER');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(false);
@@ -90,7 +79,7 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
 
     const formData = new FormData(event.currentTarget);
     const payload = Object.fromEntries(formData.entries());
-    if (isSignup) payload.role = role;
+    if (isSignup) payload.role = 'CUSTOMER';
 
     try {
       const response = await fetch(`/api/auth/${isSignup ? 'register' : 'login'}`, {
@@ -156,25 +145,6 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
                 {labels.fullName}
                 <input name="fullName" autoComplete="name" minLength={2} maxLength={120} required />
               </label>
-              <label>
-                {labels.role}
-                <select value={role} onChange={(event) => setRole(event.target.value === 'SELLER' ? 'SELLER' : 'CUSTOMER')}>
-                  <option value="CUSTOMER">{labels.customer}</option>
-                  <option value="SELLER">{labels.seller}</option>
-                </select>
-              </label>
-              {role === 'SELLER' && (
-                <>
-                  <label>
-                    {labels.storeName}
-                    <input name="storeName" minLength={2} maxLength={120} required />
-                  </label>
-                  <label>
-                    {labels.storeImageUrl}
-                    <input name="storeImageUrl" type="url" maxLength={2048} placeholder="https://example.com/store-image.jpg" />
-                  </label>
-                </>
-              )}
             </>
           )}
           <label>

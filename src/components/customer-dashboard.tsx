@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  ArrowRight, LogOut, Package, RefreshCw, ShoppingBag, ShoppingCart,
+  ArrowRight, LogOut, Package, RefreshCw, Settings, ShoppingBag, ShoppingCart, Store,
 } from 'lucide-react';
 
 type CustomerProfile = {
@@ -37,6 +37,18 @@ type Order = {
   total: string;
   createdAt: string;
   store: { name: string };
+};
+
+type SellerStoreApplication = {
+  id: string;
+  name: string;
+  registrationNumber: string | null;
+  location: string | null;
+  storeType: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  rejectionReason: string | null;
+  description: string | null;
+  imageUrl: string | null;
 };
 
 type ApiEnvelope<T> = {
@@ -142,6 +154,16 @@ export default function CustomerDashboard() {
   const [products, setProducts] = useState<Product[]>([]);
   const [cart, setCart] = useState<Cart>({ items: [], total: '0.00' });
   const [orders, setOrders] = useState<Order[]>([]);
+  const [sellerApplication, setSellerApplication] = useState<SellerStoreApplication | null>(null);
+  const [sellerSettingsOpen, setSellerSettingsOpen] = useState(false);
+  const [sellerForm, setSellerForm] = useState({
+    name: '',
+    registrationNumber: '',
+    location: '',
+    storeType: 'OTHER',
+    description: '',
+    imageUrl: '',
+  });
   const [loading, setLoading] = useState(true);
   const [busyProduct, setBusyProduct] = useState('');
   const [checkingOut, setCheckingOut] = useState(false);
@@ -181,11 +203,26 @@ export default function CustomerDashboard() {
       ]);
 
       if (profileResult.profile.role !== 'CUSTOMER') {
-        router.replace('/');
+        router.replace(profileResult.profile.role === 'SELLER' ? '/seller' : profileResult.profile.role === 'ADMIN' ? '/admin' : '/');
         return;
       }
 
       setProfile(profileResult.profile);
+      try {
+        const storeResult = await apiRequest<{ store: SellerStoreApplication }>('/api/seller/store', activeToken);
+        setSellerApplication(storeResult.store);
+        setSellerForm({
+          name: storeResult.store.name,
+          registrationNumber: storeResult.store.registrationNumber ?? '',
+          location: storeResult.store.location ?? '',
+          storeType: storeResult.store.storeType ?? 'OTHER',
+          description: storeResult.store.description ?? '',
+          imageUrl: storeResult.store.imageUrl ?? '',
+        });
+      } catch (storeError) {
+        if (!(storeError instanceof ApiRequestError && storeError.status === 404)) throw storeError;
+        setSellerApplication(null);
+      }
       setCart(cartResult.cart);
       setOrders(orderResult.items);
       setProducts(productResult.items);
@@ -240,6 +277,33 @@ export default function CustomerDashboard() {
     }
   }
 
+  async function submitSellerApplication(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusyProduct('seller-application');
+    setError('');
+    setNotice('');
+    try {
+      const result = await apiRequest<{ store: SellerStoreApplication }>('/api/seller/store', token, {
+        method: 'POST',
+        body: JSON.stringify({
+          name: sellerForm.name,
+          registrationNumber: sellerForm.registrationNumber,
+          location: sellerForm.location,
+          storeType: sellerForm.storeType,
+          description: sellerForm.description || null,
+          imageUrl: sellerForm.imageUrl || null,
+        }),
+      });
+      setSellerApplication(result.store);
+      setSellerSettingsOpen(false);
+      setNotice('Seller application submitted for admin approval.');
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Could not submit the seller application.');
+    } finally {
+      setBusyProduct('');
+    }
+  }
+
   function signOut() {
     sessionStorage.removeItem('shopora-session');
     router.replace('/signin');
@@ -255,6 +319,9 @@ export default function CustomerDashboard() {
           </Link>
           <div className="customer-header-actions">
             <span className="customer-header-title">{labels.dashboard}</span>
+            <button className="customer-signout" type="button" onClick={() => setSellerSettingsOpen(true)}>
+              <Settings size={16} /><span>Settings</span>
+            </button>
             <button className="auth-language" type="button" onClick={() => setLanguage(language === 'en' ? 'si' : 'en')}>
               {language === 'en' ? 'සිංහල' : 'English'}
             </button>
@@ -285,6 +352,78 @@ export default function CustomerDashboard() {
               </div>
               <div className="customer-email">{profile.email}</div>
             </section>
+
+            {sellerSettingsOpen && (
+              <section className="customer-panel customer-seller-settings">
+                <div className="customer-panel-heading">
+                  <div>
+                    <h2>Become a seller</h2>
+                    <p>Submit your store details for admin approval.</p>
+                  </div>
+                  <Store size={21} />
+                </div>
+
+                {sellerApplication && (
+                  <p className={`seller-application-status status-${sellerApplication.status.toLowerCase()}`}>
+                    Application status: <strong>{sellerApplication.status}</strong>
+                    {sellerApplication.status === 'REJECTED' && sellerApplication.rejectionReason
+                      ? ` — ${sellerApplication.rejectionReason}`
+                      : ''}
+                  </p>
+                )}
+
+                {sellerApplication?.status !== 'APPROVED' && (
+                  <form className="customer-seller-form" onSubmit={submitSellerApplication}>
+                    <label>
+                      Store name
+                      <input value={sellerForm.name} minLength={2} maxLength={120} onChange={(event) => setSellerForm({ ...sellerForm, name: event.target.value })} required />
+                    </label>
+                    <label>
+                      Store registration number
+                      <input value={sellerForm.registrationNumber} minLength={1} maxLength={120} onChange={(event) => setSellerForm({ ...sellerForm, registrationNumber: event.target.value })} required />
+                    </label>
+                    <label>
+                      Store location
+                      <input value={sellerForm.location} minLength={2} maxLength={255} onChange={(event) => setSellerForm({ ...sellerForm, location: event.target.value })} required />
+                    </label>
+                    <label>
+                      Store type
+                      <select value={sellerForm.storeType} onChange={(event) => setSellerForm({ ...sellerForm, storeType: event.target.value })}>
+                        <option value="CLOTHING">Clothing & Accessories</option>
+                        <option value="ELECTRONICS">Electronics</option>
+                        <option value="HOME_LIVING">Home & Living</option>
+                        <option value="BEAUTY">Beauty & Personal Care</option>
+                        <option value="BOOKS_STATIONERY">Books & Stationery</option>
+                        <option value="FOOD_GROCERY">Food & Grocery</option>
+                        <option value="SPORTS_OUTDOORS">Sports & Outdoors</option>
+                        <option value="HANDMADE">Handmade & Crafts</option>
+                        <option value="OTHER">Other</option>
+                      </select>
+                    </label>
+                    <label>
+                      Store description
+                      <textarea value={sellerForm.description} maxLength={5000} onChange={(event) => setSellerForm({ ...sellerForm, description: event.target.value })} />
+                    </label>
+                    <label>
+                      Store image URL
+                      <input type="url" value={sellerForm.imageUrl} maxLength={2048} placeholder="https://example.com/store.jpg" onChange={(event) => setSellerForm({ ...sellerForm, imageUrl: event.target.value })} />
+                    </label>
+                    <div className="customer-seller-actions">
+                      <button className="button button-primary" type="submit" disabled={busyProduct === 'seller-application' || sellerApplication?.status === 'PENDING'}>
+                        {sellerApplication?.status === 'PENDING'
+                          ? 'Application pending'
+                          : busyProduct === 'seller-application'
+                            ? 'Submitting…'
+                            : sellerApplication?.status === 'REJECTED'
+                              ? 'Resubmit application'
+                              : 'Submit application'}
+                      </button>
+                      <button className="customer-signout" type="button" onClick={() => setSellerSettingsOpen(false)}>Close</button>
+                    </div>
+                  </form>
+                )}
+              </section>
+            )}
 
             {error && <p className="auth-message auth-error" role="alert">{error}</p>}
             {notice && <p className="auth-message auth-notice" role="status">{notice}</p>}

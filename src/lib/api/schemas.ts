@@ -8,23 +8,12 @@ export const paginationSchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
-export const registerSchema = z.discriminatedUnion('role', [
-  z.object({
-    role: z.literal('CUSTOMER'),
-    email: z.string().email().max(320),
-    password: z.string().min(8).max(72),
-    fullName: z.string().trim().min(2).max(120),
-  }).strict(),
-  z.object({
-    role: z.literal('SELLER'),
-    email: z.string().email().max(320),
-    password: z.string().min(8).max(72),
-    fullName: z.string().trim().min(2).max(120),
-    storeName: z.string().trim().min(2).max(120),
-    storeDescription: z.string().trim().max(5000).optional(),
-    storeImageUrl: z.string().url().max(2048).optional(),
-  }).strict(),
-]);
+export const registerSchema = z.object({
+  role: z.literal('CUSTOMER'),
+  email: z.string().email().max(320),
+  password: z.string().min(8).max(72),
+  fullName: z.string().trim().min(2).max(120),
+}).strict();
 
 export const loginSchema = z.object({
   email: z.string().email().max(320),
@@ -45,7 +34,43 @@ export const storeUpdateSchema = z.object({
   slug: slugSchema.max(140).optional(),
   description: z.string().trim().max(5000).nullable().optional(),
   imageUrl: z.string().url().max(2048).nullable().optional(),
+  registrationNumber: z.string().trim().min(1).max(120).optional(),
+  location: z.string().trim().min(2).max(255).optional(),
+  storeType: z.enum([
+    'CLOTHING',
+    'ELECTRONICS',
+    'HOME_LIVING',
+    'BEAUTY',
+    'BOOKS_STATIONERY',
+    'FOOD_GROCERY',
+    'SPORTS_OUTDOORS',
+    'HANDMADE',
+    'OTHER',
+  ]).optional(),
 }).strict().refine((value) => Object.keys(value).length > 0, 'At least one field is required.');
+
+export const sellerApplicationSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  registrationNumber: z.string().trim().min(1).max(120),
+  location: z.string().trim().min(2).max(255),
+  storeType: z.enum([
+    'CLOTHING',
+    'ELECTRONICS',
+    'HOME_LIVING',
+    'BEAUTY',
+    'BOOKS_STATIONERY',
+    'FOOD_GROCERY',
+    'SPORTS_OUTDOORS',
+    'HANDMADE',
+    'OTHER',
+  ]),
+  description: z.string().trim().max(5000).nullable().optional(),
+  imageUrl: z.string().url().max(2048).nullable().optional(),
+}).strict();
+
+export const adminStoreUpdateSchema = sellerApplicationSchema.extend({
+  slug: slugSchema.max(140),
+});
 
 export const productCreateSchema = z.object({
   categoryId: uuidSchema,
@@ -96,6 +121,11 @@ export const storeModerationSchema = z.object({
   (value) => value.status !== 'REJECTED' || Boolean(value.rejectionReason),
   'A rejection reason is required when rejecting a store.',
 );
+
+export const adminStoreManagementSchema = z.union([
+  storeModerationSchema,
+  adminStoreUpdateSchema,
+]);
 
 export const accountStatusSchema = z.object({
   isActive: z.boolean(),
