@@ -9,7 +9,7 @@ Shopora is a bilingual (English / Sinhala) marketplace presentation site with a 
 - Supabase-hosted PostgreSQL with Prisma ORM 7
 - Zod request validation
 
-The existing presentation homepage remains separate from the API; the storefront UI is not yet wired to these endpoints.
+The presentation homepage remains intact. Sign-in and sign-up pages use the Auth API, and authenticated customers land on a dashboard for browsing products, managing their cart, checking out, and viewing recent orders.
 
 ## Requirements
 
@@ -57,6 +57,8 @@ Run `npm run db:seed`. The seed script verifies the UUID/email pair against Supa
 ## API
 
 All endpoints are under `/api`. Successful responses use `{ "data": ..., "error": null }`; errors use `{ "data": null, "error": { "code": "...", "message": "...", "details": ... } }`. Protected endpoints require `Authorization: Bearer <accessToken>`. Pagination endpoints accept `page` (default `1`) and `limit` (default `20`, maximum `100`).
+
+The web UI is available at `/signin`, `/signup`, and `/customer`. Customer access requires an active `CUSTOMER` account; sign-in redirects customers to `/customer`.
 
 ### Public and authentication
 
@@ -127,7 +129,7 @@ Order statuses follow a guarded transition flow: `PENDING` → `CONFIRMED` → `
 - API authorization verifies Supabase access tokens and resolves the role and active status from `UserProfile`.
 - Signup cannot assign the `ADMIN` role. Admin promotion is an explicit, verified seed operation.
 - The initial migration enables PostgreSQL row-level security on application tables without client-facing policies. The API uses the server-side Prisma database connection; do not expose database credentials to browsers.
-- Payment processing, shipping-provider integrations, tax calculation, notification emails, image uploads, and a connected storefront UI are outside this MVP.
+- Payment processing, shipping-provider integrations, tax calculation, notification emails, image uploads, and seller/admin dashboards are outside this MVP.
 
 ## Build and deploy
 

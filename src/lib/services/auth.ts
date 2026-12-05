@@ -7,6 +7,12 @@ import { getSupabase } from '@/lib/supabase';
 
 type Registration = z.output<typeof registerSchema>;
 
+function isRateLimitError(error: { status?: number; code?: string; message: string }) {
+  return error.status === 429
+    || error.code?.toLowerCase().includes('rate_limit') === true
+    || /rate.?limit/i.test(error.message);
+}
+
 function sessionPayload(session: {
   access_token: string;
   refresh_token: string;
@@ -37,7 +43,14 @@ export async function register(input: Registration) {
   });
 
   if (error) {
-    throw new ApiError(400, 'REGISTRATION_FAILED', error.message);
+    if (isRateLimitError(error)) {
+      throw new ApiError(
+        429,
+        'EMAIL_RATE_LIMITED',
+        'Too many confirmation emails have been requested. Wait for the email limit to reset before trying again.',
+      );
+    }
+    throw new ApiError(400, 'REGISTRATION_FAILED', 'Registration could not be completed. Check your details and try again.');
   }
   if (!data.user) {
     throw new ApiError(502, 'AUTH_PROVIDER_ERROR', 'The authentication provider did not return a user.');
@@ -93,6 +106,16 @@ export async function register(input: Registration) {
 
 export async function login(email: string, password: string) {
   const { data, error } = await getSupabase().auth.signInWithPassword({ email, password });
+  if (error?.code?.toLowerCase() === 'email_not_confirmed') {
+    throw new ApiError(
+      403,
+      'EMAIL_NOT_CONFIRMED',
+      'Confirm your email using the link sent during sign-up, then sign in again.',
+    );
+  }
+  if (error && isRateLimitError(error)) {
+    throw new ApiError(429, 'AUTH_RATE_LIMITED', 'Too many sign-in attempts. Wait a while before trying again.');
+  }
   if (error || !data.user || !data.session) {
     throw new ApiError(401, 'INVALID_CREDENTIALS', 'Email or password is incorrect.');
   }

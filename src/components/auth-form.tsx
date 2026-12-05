@@ -9,6 +9,7 @@ type AuthMode = 'signin' | 'signup';
 
 type AuthResponse = {
   data?: {
+    profile?: { role?: string };
     session?: {
       accessToken?: string;
       refreshToken?: string;
@@ -16,7 +17,7 @@ type AuthResponse = {
     requiresEmailConfirmation?: boolean;
     message?: string;
   };
-  error?: { message?: string };
+  error?: { code?: string; message?: string };
 };
 
 const text = {
@@ -43,6 +44,9 @@ const text = {
     signinSuccess: 'Signed in. Redirecting...',
     signupSuccess: 'Account created. Redirecting...',
     emailNotice: 'Account created. Check your email to confirm your address, then sign in.',
+    emailRateLimit: 'Confirmation emails are temporarily rate-limited. Check your inbox and spam folder, then wait for the limit to reset before trying again.',
+    emailNotConfirmed: 'Please confirm your email with the link sent during sign-up. If you have requested it repeatedly, wait for the email limit to reset.',
+    authRateLimit: 'Too many attempts. Wait a while before trying again.',
     genericError: 'Something went wrong. Please try again.',
   },
   si: {
@@ -68,6 +72,9 @@ const text = {
     signinSuccess: 'පිවිසීම සාර්ථකයි. පිටුවට යොමු කරමින්...',
     signupSuccess: 'ගිණුම සෑදුවා. පිටුවට යොමු කරමින්...',
     emailNotice: 'ගිණුම සෑදුවා. විද්‍යුත් තැපෑල තහවුරු කර පසුව පිවිසෙන්න.',
+    emailRateLimit: 'තහවුරු කිරීමේ විද්‍යුත් තැපැල් යැවීම තාවකාලිකව සීමා කර ඇත. Inbox සහ spam පරීක්ෂා කර, නැවත උත්සාහ කිරීමට පෙර සීමාව ඉවත් වන තෙක් රැඳී සිටින්න.',
+    emailNotConfirmed: 'ලියාපදිංචියේදී එවූ සබැඳියෙන් ඔබගේ විද්‍යුත් තැපෑල තහවුරු කරන්න. නැවත නැවත ඉල්ලීම් කළේ නම්, සීමාව ඉවත් වන තෙක් රැඳී සිටින්න.',
+    authRateLimit: 'උත්සාහයන් වැඩියි. නැවත උත්සාහ කිරීමට ටික වේලාවක් රැඳී සිටින්න.',
     genericError: 'දෝෂයක් ඇතිවිය. නැවත උත්සාහ කරන්න.',
   },
 } as const;
@@ -101,6 +108,18 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
       const result = await response.json() as AuthResponse;
 
       if (!response.ok) {
+        if (result.error?.code === 'EMAIL_NOT_CONFIRMED') {
+          setNotice(labels.emailNotConfirmed);
+          return;
+        }
+        if (result.error?.code === 'EMAIL_RATE_LIMITED') {
+          setError(labels.emailRateLimit);
+          return;
+        }
+        if (result.error?.code === 'AUTH_RATE_LIMITED') {
+          setError(labels.authRateLimit);
+          return;
+        }
         setError(result.error?.message ?? labels.genericError);
         return;
       }
@@ -109,12 +128,17 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
       if (session?.accessToken && session.refreshToken) {
         sessionStorage.setItem('shopora-session', JSON.stringify(session));
         setNotice(isSignup ? labels.signupSuccess : labels.signinSuccess);
-        router.replace('/');
+        router.replace(result.data?.profile?.role === 'CUSTOMER' ? '/customer' : '/');
         return;
       }
 
       if (isSignup && result.data?.requiresEmailConfirmation) {
         setNotice(labels.emailNotice);
+        return;
+      }
+
+      if (isSignup && result.data?.message) {
+        setNotice(result.data.message);
         return;
       }
 
