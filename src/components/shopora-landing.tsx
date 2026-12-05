@@ -63,11 +63,11 @@ export default function ShoporaLanding() {
           <div className="nav-actions">
             <button className="language-toggle" onClick={() => setLang(lang === 'en' ? 'si' : 'en')} aria-label="Change language"><Globe2 size={16} /><span>{lang === 'en' ? 'සිංහල' : 'English'}</span><ChevronDown size={13} /></button>
             <button className="nav-cta" onClick={() => goTo('contact')}>{lang === 'en' ? 'Let’s talk' : 'අප හා කතා කරන්න'} <ArrowUpRight size={15} /></button>
-            <button className="mobile-menu-button" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle navigation">{menuOpen ? <X /> : <Menu />}</button>
+            <button className="mobile-menu-button" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle navigation" aria-expanded={menuOpen} aria-controls="mobile-navigation">{menuOpen ? <X /> : <Menu />}</button>
           </div>
         </div>
         <AnimatePresence>
-          {menuOpen && <motion.nav className="mobile-nav" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} aria-label="Mobile navigation">
+          {menuOpen && <motion.nav id="mobile-navigation" className="mobile-nav" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} aria-label="Mobile navigation">
             {t.nav.map((label, i) => <button key={navIds[i]} onClick={() => goTo(navIds[i])}>{label}<ArrowUpRight size={15} /></button>)}
             <button className="mobile-language" onClick={() => setLang(lang === 'en' ? 'si' : 'en')}><Globe2 size={16} /> {lang === 'en' ? 'සිංහලට මාරු වන්න' : 'Switch to English'}</button>
           </motion.nav>}
@@ -93,7 +93,7 @@ export default function ShoporaLanding() {
             <div className="hero-buttons"><button className="button button-primary" onClick={() => goTo('about')}>{t.explore} <ArrowUpRight size={17} /></button><button className="button button-glass" onClick={() => goTo('how-it-works')}>{t.learn} <ArrowDown size={16} /></button></div>
             <div className="hero-trust">{t.trust.map((item, i) => <span key={item}><Check size={14} />{item}</span>)}</div>
           </motion.div>
-          <div className="hero-controls"><div className="hero-counter"><strong>0{slide + 1}</strong><span />0{heroImages.length}</div><div className="hero-dots">{heroImages.map((_, i) => <button key={i} aria-label={`Show slide ${i + 1}`} className={slide === i ? 'hero-dot selected' : 'hero-dot'} onClick={() => setSlide(i)} />)}</div><div className="hero-arrows"><button aria-label="Previous slide" onClick={() => setSlide((slide + heroImages.length - 1) % heroImages.length)}><ChevronLeft size={18} /></button><button aria-label="Next slide" onClick={() => setSlide((slide + 1) % heroImages.length)}><ChevronRight size={18} /></button></div></div>
+          <div className="hero-controls"><div className="hero-counter"><strong>0{slide + 1}</strong><span />0{heroImages.length}</div><div className="hero-dots">{heroImages.map((_, i) => <button key={i} aria-label={`Show slide ${i + 1}`} aria-pressed={slide === i} className={slide === i ? 'hero-dot selected' : 'hero-dot'} onClick={() => setSlide(i)} />)}</div><div className="hero-arrows"><button aria-label="Previous slide" onClick={() => setSlide((slide + heroImages.length - 1) % heroImages.length)}><ChevronLeft size={18} /></button><button aria-label="Next slide" onClick={() => setSlide((slide + 1) % heroImages.length)}><ChevronRight size={18} /></button></div></div>
         </div>
         <div className="hero-bottom-fade" />
       </section>
