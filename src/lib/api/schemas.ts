@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { STORE_TYPES } from '@/lib/store-types';
 
 const slugSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use a lowercase, hyphen-separated slug.');
 const uuidSchema = z.string().uuid();
@@ -8,23 +9,12 @@ export const paginationSchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
-export const registerSchema = z.discriminatedUnion('role', [
-  z.object({
-    role: z.literal('CUSTOMER'),
-    email: z.string().email().max(320),
-    password: z.string().min(8).max(72),
-    fullName: z.string().trim().min(2).max(120),
-  }).strict(),
-  z.object({
-    role: z.literal('SELLER'),
-    email: z.string().email().max(320),
-    password: z.string().min(8).max(72),
-    fullName: z.string().trim().min(2).max(120),
-    storeName: z.string().trim().min(2).max(120),
-    storeDescription: z.string().trim().max(5000).optional(),
-    storeImageUrl: z.string().url().max(2048).optional(),
-  }).strict(),
-]);
+export const registerSchema = z.object({
+  role: z.literal('CUSTOMER'),
+  email: z.string().email().max(320),
+  password: z.string().min(8).max(72),
+  fullName: z.string().trim().min(2).max(120),
+}).strict();
 
 export const loginSchema = z.object({
   email: z.string().email().max(320),
@@ -45,7 +35,36 @@ export const storeUpdateSchema = z.object({
   slug: slugSchema.max(140).optional(),
   description: z.string().trim().max(5000).nullable().optional(),
   imageUrl: z.string().url().max(2048).nullable().optional(),
+  registrationNumber: z.string().trim().min(1).max(120).optional(),
+  location: z.string().trim().min(2).max(255).optional(),
+  requestTypes: z.array(z.enum(STORE_TYPES)).max(STORE_TYPES.length)
+    .refine((types) => new Set(types).size === types.length, 'Store types cannot be duplicated.')
+    .optional(),
 }).strict().refine((value) => Object.keys(value).length > 0, 'At least one field is required.');
+
+export const sellerApplicationSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  registrationNumber: z.string().trim().min(1).max(120),
+  location: z.string().trim().min(2).max(255),
+  storeTypes: z.array(z.enum(STORE_TYPES)).min(1).max(STORE_TYPES.length)
+    .refine((types) => new Set(types).size === types.length, 'Store types cannot be duplicated.'),
+  description: z.string().trim().max(5000).nullable().optional(),
+  imageUrl: z.string().url().max(2048).nullable().optional(),
+}).strict();
+
+export const adminStoreUpdateSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  slug: slugSchema.max(140),
+  registrationNumber: z.string().trim().min(1).max(120),
+  location: z.string().trim().min(2).max(255),
+  storeType: z.enum(STORE_TYPES),
+  description: z.string().trim().max(5000).nullable().optional(),
+  imageUrl: z.string().url().max(2048).nullable().optional(),
+}).strict();
+
+export const approveStoreTypesSchema = z.object({
+  approveTypes: z.array(z.enum(STORE_TYPES)).min(1).max(STORE_TYPES.length),
+});
 
 export const productCreateSchema = z.object({
   categoryId: uuidSchema,
@@ -96,6 +115,12 @@ export const storeModerationSchema = z.object({
   (value) => value.status !== 'REJECTED' || Boolean(value.rejectionReason),
   'A rejection reason is required when rejecting a store.',
 );
+
+export const adminStoreManagementSchema = z.union([
+  storeModerationSchema,
+  adminStoreUpdateSchema,
+  approveStoreTypesSchema,
+]);
 
 export const accountStatusSchema = z.object({
   isActive: z.boolean(),

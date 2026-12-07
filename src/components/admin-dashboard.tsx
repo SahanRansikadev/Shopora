@@ -6,6 +6,7 @@ import {
   LayoutDashboard, LogOut, PackageCheck, RefreshCw, ShieldCheck,
   Store, Tags, Users,
 } from 'lucide-react';
+import { STORE_TYPE_LABELS, type StoreType } from '@/lib/store-types';
 
 type Profile = {
   id: string;
@@ -35,6 +36,13 @@ type AdminStore = {
   id: string;
   name: string;
   slug: string;
+  description: string | null;
+  imageUrl: string | null;
+  registrationNumber: string | null;
+  location: string | null;
+  storeType: string;
+  approvedTypes: StoreType[];
+  pendingTypes: StoreType[];
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
   rejectionReason: string | null;
   owner: { id: string; fullName: string; email: string; isActive: boolean };
@@ -53,7 +61,17 @@ type ApiEnvelope<T> = {
   error?: { message?: string };
 };
 
-type Tab = 'overview' | 'users' | 'stores' | 'categories';
+type Tab = 'overview' | 'customers' | 'stores' | 'categories';
+
+type StoreEditForm = {
+  name: string;
+  slug: string;
+  registrationNumber: string;
+  location: string;
+  storeType: string;
+  description: string;
+  imageUrl: string;
+};
 
 async function apiRequest<T>(path: string, token: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, {
@@ -78,13 +96,23 @@ export default function AdminDashboard() {
   const [token, setToken] = useState('');
   const [profile, setProfile] = useState<Profile | null>(null);
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
-  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [customers, setCustomers] = useState<AdminUser[]>([]);
   const [stores, setStores] = useState<AdminStore[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [editingStoreId, setEditingStoreId] = useState('');
+  const [storeEditForm, setStoreEditForm] = useState<StoreEditForm>({
+    name: '',
+    slug: '',
+    registrationNumber: '',
+    location: '',
+    storeType: 'OTHER',
+    description: '',
+    imageUrl: '',
+  });
 
   async function loadAdmin(accessToken?: string) {
     setLoading(true);
@@ -113,19 +141,19 @@ export default function AdminDashboard() {
       const [me, summary, userResult, storeResult, categoryResult] = await Promise.all([
         apiRequest<{ profile: Profile }>('/api/auth/me', activeToken),
         apiRequest<{ dashboard: Dashboard }>('/api/admin/dashboard', activeToken),
-        apiRequest<{ items: AdminUser[] }>('/api/admin/users?limit=100', activeToken),
+        apiRequest<{ items: AdminUser[] }>('/api/admin/users?role=CUSTOMER&limit=100', activeToken),
         apiRequest<{ items: AdminStore[] }>('/api/admin/stores?limit=100', activeToken),
         apiRequest<{ categories: Category[] }>('/api/admin/categories', activeToken),
       ]);
 
       if (me.profile.role !== 'ADMIN') {
-        router.replace(me.profile.role === 'CUSTOMER' ? '/customer' : '/');
+        router.replace(me.profile.role === 'CUSTOMER' ? '/customer' : me.profile.role === 'SELLER' ? '/seller' : '/');
         return;
       }
 
       setProfile(me.profile);
       setDashboard(summary.dashboard);
-      setUsers(userResult.items);
+      setCustomers(userResult.items);
       setStores(storeResult.items);
       setCategories(categoryResult.categories);
     } catch (requestError) {
@@ -157,7 +185,7 @@ export default function AdminDashboard() {
         token,
         { method: 'PATCH', body: JSON.stringify({ isActive: !user.isActive }) },
       );
-      setUsers((current) => current.map((item) => (
+      setCustomers((current) => current.map((item) => (
         item.id === user.id ? { ...item, isActive: !item.isActive } : item
       )));
       setNotice(`User ${user.isActive ? 'disabled' : 'enabled'} successfully.`);
@@ -196,8 +224,82 @@ export default function AdminDashboard() {
       )));
       setNotice(`Store ${status === 'APPROVED' ? 'approved' : 'rejected'} successfully.`);
       await loadAdmin(token);
+      setBusy('');
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Could not moderate the store.');
+      setBusy('');
+    }
+  }
+
+  async function approveStoreType(store: AdminStore, type: StoreType) {
+    setBusy(`${store.id}-${type}`);
+    setError('');
+    setNotice('');
+    try {
+      await apiRequest<{ store: AdminStore }>(`/api/admin/stores/${store.id}`, token, {
+        method: 'PATCH',
+        body: JSON.stringify({ approveTypes: [type] }),
+      });
+      setNotice(`${STORE_TYPE_LABELS[type]} approved for ${store.name}.`);
+      await loadAdmin(token);
+      setBusy('');
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Could not approve the store type.');
+      setBusy('');
+    }
+  }
+
+  function editStore(store: AdminStore) {
+    setEditingStoreId(store.id);
+    setStoreEditForm({
+      name: store.name,
+      slug: store.slug,
+      registrationNumber: store.registrationNumber ?? '',
+      location: store.location ?? '',
+      storeType: store.storeType || 'OTHER',
+      description: store.description ?? '',
+      imageUrl: store.imageUrl ?? '',
+    });
+  }
+
+  async function saveStore(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingStoreId) return;
+    setBusy(editingStoreId);
+    setError('');
+    setNotice('');
+    try {
+      await apiRequest<{ store: AdminStore }>(`/api/admin/stores/${editingStoreId}`, token, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          ...storeEditForm,
+          description: storeEditForm.description || null,
+          imageUrl: storeEditForm.imageUrl || null,
+        }),
+      });
+      setEditingStoreId('');
+      setNotice('Seller store updated successfully.');
+      await loadAdmin(token);
+      setBusy('');
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Could not update the seller store.');
+      setBusy('');
+    }
+  }
+
+  async function deleteStore(store: AdminStore) {
+    if (!window.confirm(`Remove seller access for ${store.owner.fullName} and remove ${store.name} from seller management? Existing order history will be retained.`)) return;
+    setBusy(store.id);
+    setError('');
+    setNotice('');
+    try {
+      await apiRequest<{ id: string; removed: boolean }>(`/api/admin/stores/${store.id}`, token, { method: 'DELETE' });
+      setStores((current) => current.filter((item) => item.id !== store.id));
+      setNotice(`${store.name} was removed from seller management. The owner's account is now a customer.`);
+      await loadAdmin(token);
+      setBusy('');
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Could not remove the seller.');
       setBusy('');
     }
   }
@@ -283,11 +385,11 @@ export default function AdminDashboard() {
           <button className={tab === 'overview' ? 'active' : ''} type="button" onClick={() => setTab('overview')}>
             <LayoutDashboard size={17} /> Overview
           </button>
-          <button className={tab === 'users' ? 'active' : ''} type="button" onClick={() => setTab('users')}>
-            <Users size={17} /> Users
+          <button className={tab === 'customers' ? 'active' : ''} type="button" onClick={() => setTab('customers')}>
+            <Users size={17} /> Customer management
           </button>
           <button className={tab === 'stores' ? 'active' : ''} type="button" onClick={() => setTab('stores')}>
-            <Store size={17} /> Stores
+            <Store size={17} /> Seller management
           </button>
           <button className={tab === 'categories' ? 'active' : ''} type="button" onClick={() => setTab('categories')}>
             <Tags size={17} /> Categories
@@ -302,7 +404,7 @@ export default function AdminDashboard() {
         <header className="admin-header">
           <div>
             <span className="eyebrow">ADMINISTRATION</span>
-            <h1>{tab === 'overview' ? 'Marketplace overview' : `${tab[0].toUpperCase()}${tab.slice(1)} management`}</h1>
+            <h1>{tab === 'overview' ? 'Marketplace overview' : tab === 'stores' ? 'Seller management' : tab === 'customers' ? 'Customer management' : `${tab[0].toUpperCase()}${tab.slice(1)} management`}</h1>
           </div>
           <div className="admin-account">
             <span>{profile?.fullName}</span>
@@ -325,14 +427,14 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        {tab === 'users' && (
+        {tab === 'customers' && (
           <div className="admin-panel">
-            <div className="admin-panel-heading"><h2>Accounts</h2><span>{users.length} users</span></div>
+            <div className="admin-panel-heading"><h2>Customers</h2><span>{customers.length} customers</span></div>
             <div className="admin-table-wrap">
               <table className="admin-table">
                 <thead><tr><th>Name</th><th>Role</th><th>Status</th><th>Joined</th><th>Action</th></tr></thead>
                 <tbody>
-                  {users.map((user) => (
+                  {customers.map((user) => (
                     <tr key={user.id}>
                       <td><strong>{user.fullName}</strong><small>{user.email}</small></td>
                       <td><span className={`role-badge role-${user.role.toLowerCase()}`}>{user.role}</span></td>
@@ -355,7 +457,7 @@ export default function AdminDashboard() {
 
         {tab === 'stores' && (
           <div className="admin-panel">
-            <div className="admin-panel-heading"><h2>Seller stores</h2><span>{stores.length} stores</span></div>
+            <div className="admin-panel-heading"><h2>Seller applications and stores</h2><span>{stores.length} sellers / applications</span></div>
             <div className="admin-store-grid">
               {stores.map((store) => (
                 <article className="admin-store-card" key={store.id}>
@@ -363,12 +465,69 @@ export default function AdminDashboard() {
                     <div><h3>{store.name}</h3><span>/{store.slug}</span></div>
                     <span className={`store-status store-${store.status.toLowerCase()}`}>{store.status}</span>
                   </div>
+                  {store.imageUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img className="admin-store-image" src={store.imageUrl} alt={`${store.name} store`} />
+                  )}
                   <p>{store.owner.fullName} · {store.owner.email}</p>
+                  <div className="admin-store-details">
+                    {store.registrationNumber && <span><strong>Registration:</strong> {store.registrationNumber}</span>}
+                    {store.location && <span><strong>Location:</strong> {store.location}</span>}
+                    <span><strong>Approved types:</strong> {store.approvedTypes.map((type) => STORE_TYPE_LABELS[type]).join(', ') || 'None'}</span>
+                  </div>
+                  {store.pendingTypes.length > 0 && (
+                    <div className="admin-pending-store-types">
+                      <strong>Type requests pending approval</strong>
+                      {store.pendingTypes.map((type) => (
+                        <div key={type}>
+                          <span>{STORE_TYPE_LABELS[type]}</span>
+                          {store.status === 'APPROVED' && (
+                            <button
+                              className="admin-action"
+                              type="button"
+                              disabled={busy === `${store.id}-${type}`}
+                              onClick={() => void approveStoreType(store, type)}
+                            >
+                              {busy === `${store.id}-${type}` ? 'Approving…' : 'Approve type'}
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   <div className="admin-store-counts"><span>{store._count.products} products</span><span>{store._count.orders} orders</span></div>
-                  {store.status === 'PENDING' && (
+                  {editingStoreId === store.id ? (
+                    <form className="admin-store-edit-form" onSubmit={saveStore}>
+                      <label>Store name<input value={storeEditForm.name} minLength={2} maxLength={120} required onChange={(event) => setStoreEditForm({ ...storeEditForm, name: event.target.value })} /></label>
+                      <label>Store slug<input value={storeEditForm.slug} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxLength={140} required onChange={(event) => setStoreEditForm({ ...storeEditForm, slug: event.target.value })} /></label>
+                      <label>Registration number<input value={storeEditForm.registrationNumber} minLength={1} maxLength={120} required onChange={(event) => setStoreEditForm({ ...storeEditForm, registrationNumber: event.target.value })} /></label>
+                      <label>Location<input value={storeEditForm.location} minLength={2} maxLength={255} required onChange={(event) => setStoreEditForm({ ...storeEditForm, location: event.target.value })} /></label>
+                      <label>Store type
+                        <select value={storeEditForm.storeType} onChange={(event) => setStoreEditForm({ ...storeEditForm, storeType: event.target.value })}>
+                          <option value="CLOTHING">Clothing & Accessories</option>
+                          <option value="ELECTRONICS">Electronics</option>
+                          <option value="HOME_LIVING">Home & Living</option>
+                          <option value="BEAUTY">Beauty & Personal Care</option>
+                          <option value="BOOKS_STATIONERY">Books & Stationery</option>
+                          <option value="FOOD_GROCERY">Food & Grocery</option>
+                          <option value="SPORTS_OUTDOORS">Sports & Outdoors</option>
+                          <option value="HANDMADE">Handmade & Crafts</option>
+                          <option value="OTHER">Other</option>
+                        </select>
+                      </label>
+                      <label>Description<textarea value={storeEditForm.description} maxLength={5000} onChange={(event) => setStoreEditForm({ ...storeEditForm, description: event.target.value })} /></label>
+                      <label>Store image URL<input type="url" value={storeEditForm.imageUrl} maxLength={2048} onChange={(event) => setStoreEditForm({ ...storeEditForm, imageUrl: event.target.value })} /></label>
+                      <div className="admin-store-actions">
+                        <button type="submit" disabled={busy === store.id}>{busy === store.id ? 'Saving…' : 'Save updates'}</button>
+                        <button className="danger" type="button" onClick={() => setEditingStoreId('')}>Cancel</button>
+                      </div>
+                    </form>
+                  ) : (
                     <div className="admin-store-actions">
-                      <button type="button" disabled={busy === store.id} onClick={() => void moderateStore(store, 'APPROVED')}>Approve</button>
-                      <button className="danger" type="button" disabled={busy === store.id} onClick={() => void moderateStore(store, 'REJECTED')}>Reject</button>
+                      {store.status === 'PENDING' && <button type="button" disabled={busy === store.id} onClick={() => void moderateStore(store, 'APPROVED')}>Approve</button>}
+                      {store.status === 'PENDING' && <button className="danger" type="button" disabled={busy === store.id} onClick={() => void moderateStore(store, 'REJECTED')}>Reject</button>}
+                      <button type="button" disabled={busy === store.id} onClick={() => editStore(store)}>Edit</button>
+                      <button className="danger" type="button" disabled={busy === store.id} onClick={() => void deleteStore(store)}>Delete</button>
                     </div>
                   )}
                   {store.status === 'REJECTED' && store.rejectionReason && <small className="rejection-note">Reason: {store.rejectionReason}</small>}

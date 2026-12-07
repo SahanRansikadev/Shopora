@@ -39,7 +39,7 @@ npm run dev
 
 `db:deploy` applies the checked-in migration to the configured Supabase database. Review and test migrations against a non-production Supabase project before production deployment. The initial migration uses Supabase's `auth.users` table to create and backfill application profiles, so it is not intended for a standalone PostgreSQL database.
 
-For schema changes during local development, update `prisma/schema.prisma`, generate a migration with `npx prisma migrate dev --name <description>`, and commit the generated migration. `npm run db:seed` creates the default product categories. It does not create an administrator unless the optional admin variables below are configured.
+For schema changes during local development, update `prisma/schema.prisma`, generate a migration with `npx prisma migrate dev --name <description>`, and commit the generated migration. Migrations provision the default product categories; `npm run db:seed` also creates or refreshes them for existing environments. It does not create an administrator unless the optional admin variables below are configured.
 
 ### Optional administrator promotion
 

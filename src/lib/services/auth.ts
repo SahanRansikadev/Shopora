@@ -7,30 +7,6 @@ import { getSupabase, getSupabaseAdmin } from '@/lib/supabase';
 
 type Registration = z.output<typeof registerSchema>;
 
-function createStoreSlug(name: string) {
-  return name
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 140) || 'shop';
-}
-
-async function createUniqueStoreSlug(
-  db: { sellerStore: { findUnique: (args: { where: { slug: string } }) => Promise<{ id: string } | null> } },
-  name: string,
-) {
-  const baseSlug = createStoreSlug(name);
-  let slug = baseSlug;
-  let suffix = 2;
-  while (await db.sellerStore.findUnique({ where: { slug } })) {
-    const suffixText = `-${suffix}`;
-    slug = `${baseSlug.slice(0, 140 - suffixText.length)}${suffixText}`;
-    suffix += 1;
-  }
-  return slug;
-}
-
 function isRateLimitError(error: { status?: number; code?: string; message: string }) {
   return error.status === 429
     || error.code?.toLowerCase().includes('rate_limit') === true
@@ -80,28 +56,15 @@ export async function register(input: Registration) {
         id: authUser.id,
         email: input.email,
         fullName: input.fullName,
-        role: input.role === 'SELLER' ? UserRole.SELLER : UserRole.CUSTOMER,
+        role: UserRole.CUSTOMER,
       },
       update: {
         email: input.email,
         fullName: input.fullName,
-        role: input.role === 'SELLER' ? UserRole.SELLER : UserRole.CUSTOMER,
+        role: UserRole.CUSTOMER,
         isActive: true,
       },
     });
-
-    if (input.role === 'SELLER') {
-      const storeSlug = await createUniqueStoreSlug(transaction, input.storeName);
-      await transaction.sellerStore.create({
-        data: {
-          ownerId: createdProfile.id,
-          name: input.storeName,
-          slug: storeSlug,
-          description: input.storeDescription,
-          imageUrl: input.storeImageUrl,
-        },
-      });
-    }
 
     return createdProfile;
   });

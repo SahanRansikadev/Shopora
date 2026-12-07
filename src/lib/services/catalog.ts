@@ -84,6 +84,14 @@ async function getApprovedStore(ownerId: string) {
   return store;
 }
 
+async function requireActiveCategory(categoryId: string) {
+  const category = await getPrisma().category.findFirst({
+    where: { id: categoryId, isActive: true },
+  });
+  if (!category) throw new ApiError(400, 'CATEGORY_UNAVAILABLE', 'The selected category is unavailable.');
+  return category;
+}
+
 export async function listSellerProducts(ownerId: string, page: number, limit: number) {
   const store = await getApprovedStore(ownerId);
   const db = getPrisma();
@@ -102,10 +110,7 @@ export async function listSellerProducts(ownerId: string, page: number, limit: n
 
 export async function createSellerProduct(ownerId: string, input: ProductCreate) {
   const store = await getApprovedStore(ownerId);
-  const category = await getPrisma().category.findFirst({
-    where: { id: input.categoryId, isActive: true },
-  });
-  if (!category) throw new ApiError(400, 'CATEGORY_UNAVAILABLE', 'The selected category is unavailable.');
+  await requireActiveCategory(input.categoryId);
 
   return getPrisma().product.create({
     data: {
@@ -122,10 +127,7 @@ export async function updateSellerProduct(ownerId: string, id: string, input: Pr
   if (!product) throw new ApiError(404, 'PRODUCT_NOT_FOUND', 'Product was not found.');
 
   if (input.categoryId) {
-    const category = await getPrisma().category.findFirst({
-      where: { id: input.categoryId, isActive: true },
-    });
-    if (!category) throw new ApiError(400, 'CATEGORY_UNAVAILABLE', 'The selected category is unavailable.');
+    await requireActiveCategory(input.categoryId);
   }
 
   return getPrisma().product.update({

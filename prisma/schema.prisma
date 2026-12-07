@@ -19,6 +19,18 @@ enum StoreStatus {
   REJECTED
 }
 
+enum StoreType {
+  CLOTHING
+  ELECTRONICS
+  HOME_LIVING
+  BEAUTY
+  BOOKS_STATIONERY
+  FOOD_GROCERY
+  SPORTS_OUTDOORS
+  HANDMADE
+  OTHER
+}
+
 enum ProductStatus {
   DRAFT
   ACTIVE
@@ -58,6 +70,12 @@ model SellerStore {
   slug            String       @unique @db.VarChar(140)
   description     String?      @db.Text
   imageUrl        String?      @db.Text
+  registrationNumber String?  @db.VarChar(120)
+  location        String?      @db.VarChar(255)
+  storeType       StoreType    @default(OTHER)
+  approvedTypes   StoreType[]  @default([])
+  pendingTypes    StoreType[]  @default([])
+  isRemoved       Boolean      @default(false)
   status          StoreStatus  @default(PENDING)
   rejectionReason String?      @db.Text
   approvedById    String?      @db.Uuid
