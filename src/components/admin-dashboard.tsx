@@ -6,6 +6,7 @@ import {
   LayoutDashboard, LogOut, PackageCheck, RefreshCw, ShieldCheck,
   Store, Tags, Users,
 } from 'lucide-react';
+import { STORE_TYPE_LABELS, type StoreType } from '@/lib/store-types';
 
 type Profile = {
   id: string;
@@ -40,6 +41,8 @@ type AdminStore = {
   registrationNumber: string | null;
   location: string | null;
   storeType: string;
+  approvedTypes: StoreType[];
+  pendingTypes: StoreType[];
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
   rejectionReason: string | null;
   owner: { id: string; fullName: string; email: string; isActive: boolean };
@@ -224,6 +227,24 @@ export default function AdminDashboard() {
       setBusy('');
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Could not moderate the store.');
+      setBusy('');
+    }
+  }
+
+  async function approveStoreType(store: AdminStore, type: StoreType) {
+    setBusy(`${store.id}-${type}`);
+    setError('');
+    setNotice('');
+    try {
+      await apiRequest<{ store: AdminStore }>(`/api/admin/stores/${store.id}`, token, {
+        method: 'PATCH',
+        body: JSON.stringify({ approveTypes: [type] }),
+      });
+      setNotice(`${STORE_TYPE_LABELS[type]} approved for ${store.name}.`);
+      await loadAdmin(token);
+      setBusy('');
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Could not approve the store type.');
       setBusy('');
     }
   }
@@ -452,8 +473,28 @@ export default function AdminDashboard() {
                   <div className="admin-store-details">
                     {store.registrationNumber && <span><strong>Registration:</strong> {store.registrationNumber}</span>}
                     {store.location && <span><strong>Location:</strong> {store.location}</span>}
-                    {store.storeType && <span><strong>Type:</strong> {store.storeType.replaceAll('_', ' ')}</span>}
+                    <span><strong>Approved types:</strong> {store.approvedTypes.map((type) => STORE_TYPE_LABELS[type]).join(', ') || 'None'}</span>
                   </div>
+                  {store.pendingTypes.length > 0 && (
+                    <div className="admin-pending-store-types">
+                      <strong>Type requests pending approval</strong>
+                      {store.pendingTypes.map((type) => (
+                        <div key={type}>
+                          <span>{STORE_TYPE_LABELS[type]}</span>
+                          {store.status === 'APPROVED' && (
+                            <button
+                              className="admin-action"
+                              type="button"
+                              disabled={busy === `${store.id}-${type}`}
+                              onClick={() => void approveStoreType(store, type)}
+                            >
+                              {busy === `${store.id}-${type}` ? 'Approving…' : 'Approve type'}
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   <div className="admin-store-counts"><span>{store._count.products} products</span><span>{store._count.orders} orders</span></div>
                   {editingStoreId === store.id ? (
                     <form className="admin-store-edit-form" onSubmit={saveStore}>

@@ -7,6 +7,7 @@ import {
   Boxes, LayoutDashboard, LogOut, Package, RefreshCw, ShoppingBag,
   Store, TrendingUp,
 } from 'lucide-react';
+import { STORE_TYPE_LABELS, STORE_TYPES, type StoreType } from '@/lib/store-types';
 
 type Profile = { fullName: string; email: string; role: string };
 type Category = { id: string; name: string; slug: string };
@@ -16,6 +17,8 @@ type SellerStore = {
   slug: string;
   description: string | null;
   imageUrl: string | null;
+  approvedTypes: StoreType[];
+  pendingTypes: StoreType[];
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
   rejectionReason: string | null;
   _count?: { products: number; orders: number };
@@ -107,6 +110,7 @@ export default function SellerDashboard() {
   const [storeSlug, setStoreSlug] = useState('');
   const [storeDescription, setStoreDescription] = useState('');
   const [storeImageUrl, setStoreImageUrl] = useState('');
+  const [requestTypes, setRequestTypes] = useState<StoreType[]>([]);
   const [productForm, setProductForm] = useState(emptyProduct);
   const [editingProductId, setEditingProductId] = useState('');
 
@@ -147,6 +151,7 @@ export default function SellerDashboard() {
       setStoreSlug(storeResult.store.slug);
       setStoreDescription(storeResult.store.description ?? '');
       setStoreImageUrl(storeResult.store.imageUrl ?? '');
+      setRequestTypes([]);
       setCategories(categoryResult.categories);
       setOrders(orderResult.items);
 
@@ -192,10 +197,12 @@ export default function SellerDashboard() {
           slug: storeSlug,
           description: storeDescription || null,
           imageUrl: storeImageUrl || null,
+          requestTypes,
         }),
       });
       setStore(result.store);
-      setNotice('Store details updated.');
+      setRequestTypes([]);
+      setNotice(requestTypes.length ? 'Store details saved. New selling types are pending admin approval.' : 'Store details updated.');
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Could not update the store.');
     } finally {
@@ -410,6 +417,8 @@ export default function SellerDashboard() {
                     )}
                     <p className="seller-empty">{store?.description || 'No store description has been added.'}</p>
                     <p className="seller-empty">/{store?.slug}</p>
+                    <p className="seller-empty"><strong>Approved selling types:</strong> {store?.approvedTypes.length ? store.approvedTypes.map((type) => STORE_TYPE_LABELS[type]).join(', ') : 'None'}</p>
+                    <p className="seller-empty"><strong>Pending type requests:</strong> {store?.pendingTypes.length ? store.pendingTypes.map((type) => STORE_TYPE_LABELS[type]).join(', ') : 'None'}</p>
                     {store?.rejectionReason && <p className="seller-empty">Reason: {store.rejectionReason}</p>}
                   </section>
                   <section className="seller-panel">
@@ -419,6 +428,24 @@ export default function SellerDashboard() {
                       <label>Store slug<input value={storeSlug} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxLength={140} onChange={(event) => setStoreSlug(event.target.value)} required /></label>
                       <label>Description<textarea value={storeDescription} maxLength={5000} onChange={(event) => setStoreDescription(event.target.value)} /></label>
                       <label>Store image URL<input type="url" value={storeImageUrl} maxLength={2048} placeholder="https://example.com/store-image.jpg" onChange={(event) => setStoreImageUrl(event.target.value)} /></label>
+                      <fieldset className="seller-request-types">
+                        <legend>Request additional selling types</legend>
+                        {STORE_TYPES.filter((type) => (
+                          !store?.approvedTypes.includes(type) && !store?.pendingTypes.includes(type)
+                        )).map((type) => (
+                          <label key={type}>
+                            <input
+                              type="checkbox"
+                              checked={requestTypes.includes(type)}
+                              onChange={(event) => setRequestTypes(event.target.checked
+                                ? [...requestTypes, type]
+                                : requestTypes.filter((value) => value !== type))}
+                            />
+                            {STORE_TYPE_LABELS[type]}
+                          </label>
+                        ))}
+                        {store?.pendingTypes.length ? <small>Pending requests require admin approval before their categories become available.</small> : null}
+                      </fieldset>
                       <div className="seller-store-form-actions">
                         <button className="button button-primary" type="submit" disabled={busy === 'store'}>{busy === 'store' ? 'Saving…' : 'Save store'}</button>
                       </div>
@@ -435,6 +462,7 @@ export default function SellerDashboard() {
                       <p className="seller-store-notice">Product management is available after your store is approved.</p>
                     ) : (
                       <form className="seller-form" onSubmit={saveProduct}>
+                        <p className="seller-empty">Choose from the active categories available in the marketplace.</p>
                         <label>Name<input value={productForm.name} minLength={2} maxLength={180} onChange={(event) => setProductForm({ ...productForm, name: event.target.value })} required /></label>
                         <label>Slug<input value={productForm.slug} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxLength={200} placeholder="Created automatically" onChange={(event) => setProductForm({ ...productForm, slug: event.target.value })} /></label>
                         <label>Category
@@ -443,6 +471,7 @@ export default function SellerDashboard() {
                             {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
                           </select>
                         </label>
+                        {categories.length === 0 && <p className="seller-empty">No active product categories are available. Contact an administrator to add a category.</p>}
                         <label>Description<textarea value={productForm.description} maxLength={10000} onChange={(event) => setProductForm({ ...productForm, description: event.target.value })} /></label>
                         <div className="seller-form-grid">
                           <label>Price (LKR)<input type="number" min="0.01" max="99999999.99" step="0.01" value={productForm.price} onChange={(event) => setProductForm({ ...productForm, price: event.target.value })} required /></label>

@@ -73,6 +73,8 @@ model SellerStore {
   registrationNumber String?  @db.VarChar(120)
   location        String?      @db.VarChar(255)
   storeType       StoreType    @default(OTHER)
+  approvedTypes   StoreType[]  @default([])
+  pendingTypes    StoreType[]  @default([])
   isRemoved       Boolean      @default(false)
   status          StoreStatus  @default(PENDING)
   rejectionReason String?      @db.Text

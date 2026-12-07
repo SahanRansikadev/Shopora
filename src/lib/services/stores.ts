@@ -8,11 +8,13 @@ import type {
 } from '@/lib/api/schemas';
 import { ApiError } from '@/lib/api/http';
 import { getPrisma } from '@/lib/prisma';
+import type { StoreType as StoreTypeValue } from '@/lib/store-types';
 
 type StoreUpdate = z.output<typeof storeUpdateSchema>;
 type StoreModeration = z.output<typeof storeModerationSchema>;
 type SellerApplication = z.output<typeof sellerApplicationSchema>;
 type AdminStoreUpdate = z.output<typeof adminStoreUpdateSchema>;
+type ApprovedStoreTypes = z.output<typeof import('@/lib/api/schemas').approveStoreTypesSchema>;
 
 function createStoreSlug(name: string) {
   return name
@@ -68,7 +70,9 @@ export async function applyForSeller(ownerId: string, input: SellerApplication) 
       imageUrl: input.imageUrl,
       registrationNumber: input.registrationNumber,
       location: input.location,
-      storeType: input.storeType as StoreType,
+      storeType: input.storeTypes[0] as StoreType,
+      pendingTypes: input.storeTypes as StoreType[],
+      approvedTypes: [],
       status: StoreStatus.PENDING,
       isRemoved: false,
     },
@@ -78,7 +82,9 @@ export async function applyForSeller(ownerId: string, input: SellerApplication) 
       imageUrl: input.imageUrl,
       registrationNumber: input.registrationNumber,
       location: input.location,
-      storeType: input.storeType as StoreType,
+      storeType: input.storeTypes[0] as StoreType,
+      pendingTypes: input.storeTypes as StoreType[],
+      approvedTypes: [],
       status: StoreStatus.PENDING,
       rejectionReason: null,
       approvedById: null,
@@ -99,9 +105,21 @@ export async function getSellerStore(ownerId: string) {
 }
 
 export async function updateSellerStore(ownerId: string, input: StoreUpdate) {
-  const store = await getPrisma().sellerStore.findUnique({ where: { ownerId } });
-  if (!store) throw new ApiError(404, 'STORE_NOT_FOUND', 'Seller store was not found.');
-  return getPrisma().sellerStore.update({ where: { id: store.id }, data: input });
+  const db = getPrisma();
+  const store = await db.sellerStore.findUnique({ where: { ownerId } });
+  if (!store || store.isRemoved) throw new ApiError(404, 'STORE_NOT_FOUND', 'Seller store was not found.');
+  const { requestTypes = [], ...storeData } = input;
+  const pendingTypes = [...new Set([
+    ...store.pendingTypes,
+    ...requestTypes.filter((type) => !store.approvedTypes.includes(type as StoreType)),
+  ])];
+  return db.sellerStore.update({
+    where: { id: store.id },
+    data: {
+      ...storeData,
+      pendingTypes: pendingTypes as StoreType[],
+    },
+  });
 }
 
 export async function listAdminStores(page: number, limit: number, status?: StoreStatus) {
@@ -147,6 +165,30 @@ export async function updateAdminStore(id: string, input: AdminStoreUpdate) {
   });
 }
 
+export async function approveAdminStoreTypes(adminId: string, id: string, input: ApprovedStoreTypes) {
+  const db = getPrisma();
+  const store = await db.sellerStore.findFirst({
+    where: { id, isRemoved: false, status: StoreStatus.APPROVED },
+  });
+  if (!store) throw new ApiError(404, 'STORE_NOT_FOUND', 'Approved seller store was not found.');
+
+  const requested = input.approveTypes as StoreTypeValue[];
+  if (requested.some((type) => !store.pendingTypes.includes(type as StoreType))) {
+    throw new ApiError(400, 'STORE_TYPE_NOT_PENDING', 'One or more selected store types are not pending approval.');
+  }
+  const approvedTypes = [...new Set([...store.approvedTypes, ...requested])];
+  const pendingTypes = store.pendingTypes.filter((type) => !requested.includes(type as StoreTypeValue));
+  return db.sellerStore.update({
+    where: { id },
+    data: {
+      approvedTypes,
+      pendingTypes,
+      approvedById: adminId,
+      approvedAt: new Date(),
+    },
+  });
+}
+
 export async function removeAdminStore(id: string) {
   const db = getPrisma();
   const store = await db.sellerStore.findFirst({ where: { id, isRemoved: false } });
@@ -185,6 +227,10 @@ export async function moderateStore(adminId: string, id: string, input: StoreMod
       where: { id },
       data: {
         status: input.status,
+        ...(input.status === StoreStatus.APPROVED ? {
+          approvedTypes: [...new Set([...store.approvedTypes, ...store.pendingTypes])],
+          pendingTypes: [],
+        } : {}),
         rejectionReason: input.status === StoreStatus.REJECTED ? input.rejectionReason : null,
         approvedById: input.status === StoreStatus.APPROVED ? adminId : null,
         approvedAt: input.status === StoreStatus.APPROVED ? new Date() : null,

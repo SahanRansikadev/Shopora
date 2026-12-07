@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import {
   ArrowRight, LogOut, Package, RefreshCw, Settings, ShoppingBag, ShoppingCart, Store,
 } from 'lucide-react';
+import { STORE_TYPE_LABELS, STORE_TYPES, type StoreType } from '@/lib/store-types';
 
 type CustomerProfile = {
   fullName: string;
@@ -45,6 +46,8 @@ type SellerStoreApplication = {
   registrationNumber: string | null;
   location: string | null;
   storeType: string;
+  pendingTypes: StoreType[];
+  approvedTypes: StoreType[];
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
   rejectionReason: string | null;
   description: string | null;
@@ -160,7 +163,7 @@ export default function CustomerDashboard() {
     name: '',
     registrationNumber: '',
     location: '',
-    storeType: 'OTHER',
+    storeTypes: ['OTHER'] as StoreType[],
     description: '',
     imageUrl: '',
   });
@@ -215,7 +218,9 @@ export default function CustomerDashboard() {
           name: storeResult.store.name,
           registrationNumber: storeResult.store.registrationNumber ?? '',
           location: storeResult.store.location ?? '',
-          storeType: storeResult.store.storeType ?? 'OTHER',
+          storeTypes: storeResult.store.pendingTypes?.length
+            ? storeResult.store.pendingTypes
+            : [storeResult.store.storeType as StoreType],
           description: storeResult.store.description ?? '',
           imageUrl: storeResult.store.imageUrl ?? '',
         });
@@ -289,7 +294,7 @@ export default function CustomerDashboard() {
           name: sellerForm.name,
           registrationNumber: sellerForm.registrationNumber,
           location: sellerForm.location,
-          storeType: sellerForm.storeType,
+          storeTypes: sellerForm.storeTypes,
           description: sellerForm.description || null,
           imageUrl: sellerForm.imageUrl || null,
         }),
@@ -386,20 +391,24 @@ export default function CustomerDashboard() {
                       Store location
                       <input value={sellerForm.location} minLength={2} maxLength={255} onChange={(event) => setSellerForm({ ...sellerForm, location: event.target.value })} required />
                     </label>
-                    <label>
-                      Store type
-                      <select value={sellerForm.storeType} onChange={(event) => setSellerForm({ ...sellerForm, storeType: event.target.value })}>
-                        <option value="CLOTHING">Clothing & Accessories</option>
-                        <option value="ELECTRONICS">Electronics</option>
-                        <option value="HOME_LIVING">Home & Living</option>
-                        <option value="BEAUTY">Beauty & Personal Care</option>
-                        <option value="BOOKS_STATIONERY">Books & Stationery</option>
-                        <option value="FOOD_GROCERY">Food & Grocery</option>
-                        <option value="SPORTS_OUTDOORS">Sports & Outdoors</option>
-                        <option value="HANDMADE">Handmade & Crafts</option>
-                        <option value="OTHER">Other</option>
-                      </select>
-                    </label>
+                    <fieldset className="customer-store-types">
+                      <legend>Store selling types (select all that apply)</legend>
+                      {STORE_TYPES.map((type) => (
+                        <label key={type}>
+                          <input
+                            type="checkbox"
+                            checked={sellerForm.storeTypes.includes(type)}
+                            onChange={(event) => setSellerForm({
+                              ...sellerForm,
+                              storeTypes: event.target.checked
+                                ? [...sellerForm.storeTypes, type]
+                                : sellerForm.storeTypes.filter((value) => value !== type),
+                            })}
+                          />
+                          {STORE_TYPE_LABELS[type]}
+                        </label>
+                      ))}
+                    </fieldset>
                     <label>
                       Store description
                       <textarea value={sellerForm.description} maxLength={5000} onChange={(event) => setSellerForm({ ...sellerForm, description: event.target.value })} />

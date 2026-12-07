@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { STORE_TYPES } from '@/lib/store-types';
 
 const slugSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use a lowercase, hyphen-separated slug.');
 const uuidSchema = z.string().uuid();
@@ -36,40 +37,33 @@ export const storeUpdateSchema = z.object({
   imageUrl: z.string().url().max(2048).nullable().optional(),
   registrationNumber: z.string().trim().min(1).max(120).optional(),
   location: z.string().trim().min(2).max(255).optional(),
-  storeType: z.enum([
-    'CLOTHING',
-    'ELECTRONICS',
-    'HOME_LIVING',
-    'BEAUTY',
-    'BOOKS_STATIONERY',
-    'FOOD_GROCERY',
-    'SPORTS_OUTDOORS',
-    'HANDMADE',
-    'OTHER',
-  ]).optional(),
+  requestTypes: z.array(z.enum(STORE_TYPES)).max(STORE_TYPES.length)
+    .refine((types) => new Set(types).size === types.length, 'Store types cannot be duplicated.')
+    .optional(),
 }).strict().refine((value) => Object.keys(value).length > 0, 'At least one field is required.');
 
 export const sellerApplicationSchema = z.object({
   name: z.string().trim().min(2).max(120),
   registrationNumber: z.string().trim().min(1).max(120),
   location: z.string().trim().min(2).max(255),
-  storeType: z.enum([
-    'CLOTHING',
-    'ELECTRONICS',
-    'HOME_LIVING',
-    'BEAUTY',
-    'BOOKS_STATIONERY',
-    'FOOD_GROCERY',
-    'SPORTS_OUTDOORS',
-    'HANDMADE',
-    'OTHER',
-  ]),
+  storeTypes: z.array(z.enum(STORE_TYPES)).min(1).max(STORE_TYPES.length)
+    .refine((types) => new Set(types).size === types.length, 'Store types cannot be duplicated.'),
   description: z.string().trim().max(5000).nullable().optional(),
   imageUrl: z.string().url().max(2048).nullable().optional(),
 }).strict();
 
-export const adminStoreUpdateSchema = sellerApplicationSchema.extend({
+export const adminStoreUpdateSchema = z.object({
+  name: z.string().trim().min(2).max(120),
   slug: slugSchema.max(140),
+  registrationNumber: z.string().trim().min(1).max(120),
+  location: z.string().trim().min(2).max(255),
+  storeType: z.enum(STORE_TYPES),
+  description: z.string().trim().max(5000).nullable().optional(),
+  imageUrl: z.string().url().max(2048).nullable().optional(),
+}).strict();
+
+export const approveStoreTypesSchema = z.object({
+  approveTypes: z.array(z.enum(STORE_TYPES)).min(1).max(STORE_TYPES.length),
 });
 
 export const productCreateSchema = z.object({
@@ -125,6 +119,7 @@ export const storeModerationSchema = z.object({
 export const adminStoreManagementSchema = z.union([
   storeModerationSchema,
   adminStoreUpdateSchema,
+  approveStoreTypesSchema,
 ]);
 
 export const accountStatusSchema = z.object({

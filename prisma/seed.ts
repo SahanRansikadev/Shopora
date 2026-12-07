@@ -22,6 +22,7 @@ const categories = [
   { name: 'Food & Grocery', slug: 'food-grocery' },
   { name: 'Sports & Outdoors', slug: 'sports-outdoors' },
   { name: 'Handmade & Crafts', slug: 'handmade-crafts' },
+  { name: 'Other', slug: 'other' },
 ];
 
 async function main() {
